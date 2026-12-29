@@ -30,6 +30,13 @@ TYPES = {
     "prime": ("Prime Subscription", "اشتراك البرايم", "💎", "Prime Tickets"),
 }
 DATA_FILE = "data.json"
+
+
+def asset(name):
+    """images: in assets/ or next to bot.py"""
+    path = os.path.join("assets", name)
+    return path if os.path.exists(path) else name
+
 logo_emoji = "🎫"
 lock = asyncio.Lock()
 
@@ -188,7 +195,7 @@ async def open_ticket(guild, user, kind):
         data["counter"] = number
         data["tickets"][str(channel.id)] = ticket
         save(data)
-    await channel.send(view=TicketView(ticket, role.id), file=discord.File(f"assets/{kind}.png"),
+    await channel.send(view=TicketView(ticket, role.id), file=discord.File(asset(f"{kind}.png")),
                        allowed_mentions=discord.AllowedMentions(users=True, roles=True))
     return channel, True
 
@@ -254,7 +261,7 @@ class Bot(commands.Bot):
             await start_web(int(os.environ["PORT"]))
         emoji = discord.utils.get(await self.fetch_application_emojis(), name="rzcore")
         if emoji is None:
-            with open("assets/emoji.png", "rb") as f:
+            with open(asset("emoji.png"), "rb") as f:
                 emoji = await self.create_application_emoji(name="rzcore", image=f.read())
         logo_emoji = str(emoji)
         self.add_view(Panel())        # boutons yab9aw ykhedmou ba3d restart
@@ -272,9 +279,9 @@ async def panel(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
     ch = interaction.channel
     await staff_role(interaction.guild)
-    await ch.send(file=discord.File("assets/header.png"))
-    await ch.send(view=Panel(interaction.guild_id), file=discord.File("assets/panel.png"))
-    await ch.send(file=discord.File("assets/footer.png"))
+    await ch.send(file=discord.File(asset("header.png")))
+    await ch.send(view=Panel(interaction.guild_id), file=discord.File(asset("panel.png")))
+    await ch.send(file=discord.File(asset("footer.png")))
     await interaction.followup.send("Done ✅", ephemeral=True)
 
 
