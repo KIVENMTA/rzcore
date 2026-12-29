@@ -3,12 +3,11 @@ const path = require('path');
 const D = require('discord.js');
 
 process.chdir(__dirname);
-// token.txt first, then DISCORD_TOKEN
-const fromFile = fs.existsSync('token.txt') ? fs.readFileSync('token.txt', 'utf8') : '';
-const usedFile = fromFile.trim() !== '' && !fromFile.includes('PUT_TOKEN_HERE');
-const TOKEN = (usedFile ? fromFile : process.env.DISCORD_TOKEN || '')
-  .replace(/^\uFEFF/, '').trim()
-  .replace(/^DISCORD_TOKEN\s*=\s*/, '').replace(/^["']|["']$/g, '').replace(/^Bot\s+/, '');
+// find the token anywhere inside token.txt (or DISCORD_TOKEN)
+const fromFile = fs.existsSync('token.txt') ? fs.readFileSync('token.txt', 'utf8') : null;
+const PATTERN = /[\w-]{23,30}\.[\w-]{6}\.[\w-]{27,}/;
+const match = (fromFile || '').match(PATTERN) || (process.env.DISCORD_TOKEN || '').match(PATTERN);
+const TOKEN = match ? match[0] : '';
 
 const RULES_CHANNEL_ID = '1586423536615161879';
 const SERVER_LINK = 'https://rzcore.xyz.ci/';
@@ -43,7 +42,9 @@ const locked = (fn) => {
   return run;
 };
 
-const file = (name) => new D.AttachmentBuilder(path.join('assets', name), { name });
+// images: in assets/ or next to index.js
+const asset = (name) => (fs.existsSync(path.join('assets', name)) ? path.join('assets', name) : name);
+const file = (name) => new D.AttachmentBuilder(asset(name), { name });
 const text = (t) => new D.TextDisplayBuilder().setContent(t);
 const sep = () => new D.SeparatorBuilder();
 const gallery = (name) => new D.MediaGalleryBuilder().addItems(
@@ -218,7 +219,7 @@ const client = new D.Client({ intents: [D.GatewayIntentBits.Guilds] });
 client.once('clientReady', async () => {
   const app = client.application;
   let emoji = (await app.emojis.fetch()).find((e) => e.name === 'rzcore');
-  if (!emoji) emoji = await app.emojis.create({ name: 'rzcore', attachment: 'assets/emoji.png' });
+  if (!emoji) emoji = await app.emojis.create({ name: 'rzcore', attachment: asset('emoji.png') });
   logo = { id: emoji.id, name: emoji.name };
   logoText = emoji.toString();
   await app.commands.set([new D.SlashCommandBuilder()
@@ -242,7 +243,13 @@ client.on('interactionCreate', async (i) => {
 
 if (require.main === module) {
   // never print the token itself
-  console.log(`Token from ${usedFile ? 'token.txt' : 'DISCORD_TOKEN'}: ${TOKEN.length} characters, ${TOKEN.split('.').length} parts`);
+  if (!TOKEN) {
+    console.error(fromFile === null
+      ? 'token.txt NOT FOUND next to index.js'
+      : `NO BOT TOKEN in token.txt (${fromFile.length} characters, ${fromFile.split('.').length} parts)`);
+    process.exit(1);
+  }
+  console.log('Token found, connecting...');
   client.login(TOKEN).catch((error) => {
     console.error(error.code === 'TokenInvalid'
       ? 'TOKEN INVALID: Developer Portal > Bot > Reset Token, then paste it in token.txt'
@@ -251,3 +258,9 @@ if (require.main === module) {
   });
 }
 module.exports = { panel, ticketCard, openTicket };
+
+// Render web services need an open port
+if (require.main === module && process.env.PORT) {
+  require('http').createServer((req, res) => res.end('RZcore bot online'))
+    .listen(process.env.PORT, '0.0.0.0');
+}
